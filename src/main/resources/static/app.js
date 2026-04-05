@@ -1,0 +1,308 @@
+// API Configuration
+const API_BASE_URL = 'http://localhost:8080/api';
+let authToken = localStorage.getItem('authToken');
+let currentUser = null;
+
+// Initialize app
+document.addEventListener('DOMContentLoaded', () => {
+    if (authToken) {
+        showDashboard();
+        loadBalance();
+        loadTransactions();
+    } else {
+        showAuth();
+    }
+
+    // Form event listeners
+    document.getElementById('formLogin').addEventListener('submit', handleLogin);
+    document.getElementById('formRegister').addEventListener('submit', handleRegister);
+    document.getElementById('formTopup').addEventListener('submit', handleTopup);
+    document.getElementById('formWithdraw').addEventListener('submit', handleWithdraw);
+    document.getElementById('formTransfer').addEventListener('submit', handleTransfer);
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+});
+
+// Toggle between login and register forms
+function toggleForms() {
+    document.getElementById('loginForm').style.display = 
+        document.getElementById('loginForm').style.display === 'none' ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = 
+        document.getElementById('registerForm').style.display === 'none' ? 'block' : 'none';
+}
+
+// Show Auth Section
+function showAuth() {
+    document.getElementById('authSection').style.display = 'block';
+    document.getElementById('dashboardSection').classList.remove('active');
+    document.getElementById('logoutBtn').classList.add('d-none');
+}
+
+// Show Dashboard
+function showDashboard() {
+    document.getElementById('authSection').style.display = 'none';
+    document.getElementById('dashboardSection').classList.add('active');
+    document.getElementById('logoutBtn').classList.remove('d-none');
+}
+
+// Handle Login
+async function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+
+        if (!response.ok) {
+            throw new Error('Invalid credentials');
+        }
+
+        const data = await response.json();
+        authToken = data.accessToken;
+        currentUser = { email: data.email, fullName: data.fullName, id: data.id };
+        
+        localStorage.setItem('authToken', authToken);
+        document.getElementById('formLogin').reset();
+        
+        showDashboard();
+        document.getElementById('userEmail').textContent = data.fullName || data.email;
+        loadBalance();
+        loadTransactions();
+    } catch (err) {
+        alert('Login failed: ' + err.message);
+    }
+}
+
+// Handle Register
+async function handleRegister(e) {
+    e.preventDefault();
+    const fullName = document.getElementById('registerName').value;
+    const email = document.getElementById('registerEmail').value;
+    const phoneNumber = document.getElementById('registerPhone').value;
+    const password = document.getElementById('registerPassword').value;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fullName, email, phoneNumber, password })
+        });
+
+        if (!response.ok) {
+            throw new Error('Registration failed');
+        }
+
+        alert('Registration successful! Please login.');
+        document.getElementById('formRegister').reset();
+        toggleForms();
+    } catch (err) {
+        alert('Registration failed: ' + err.message);
+    }
+}
+
+// Load Balance
+async function loadBalance() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/wallet/balance`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+
+        if (!response.ok) throw new Error('Failed to load balance');
+        
+        const data = await response.json();
+        document.getElementById('balanceAmount').textContent = parseFloat(data.balance).toFixed(2);
+    } catch (err) {
+        console.error('Balance load error:', err);
+    }
+}
+
+// Load Transactions
+async function loadTransactions() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/wallet/transactions?page=0&size=10`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+
+        if (!response.ok) throw new Error('Failed to load transactions');
+        
+        const data = await response.json();
+        const transactionsList = document.getElementById('transactionsList');
+        
+        if (!data.content || data.content.length === 0) {
+            transactionsList.innerHTML = '<p class="text-muted">No transactions yet</p>';
+            return;
+        }
+
+        transactionsList.innerHTML = data.content.map(tx => `
+            <div class="transaction-item">
+                <div class="transaction-info">
+                    <div class="transaction-type">
+                        <i class="fas fa-${getTransactionIcon(tx.type)}"></i>
+                        ${formatTransactionType(tx.type)}
+                    </div>
+                    <div class="transaction-date">${new Date(tx.createdAt).toLocaleString()}</div>
+                </div>
+                <div class="transaction-amount ${getAmountClass(tx.type)}">
+                    ${getAmountSign(tx.type)}₹${parseFloat(tx.amount).toFixed(2)}
+                </div>
+            </div>
+        `).join('');
+    } catch (err) {
+        console.error('Transaction load error:', err);
+    }
+}
+
+// Handle Topup
+async function handleTopup(e) {
+    e.preventDefault();
+    const amount = document.getElementById('topupAmount').value;
+    const idempotencyKey = document.getElementById('topupKey').value || null;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/wallet/topup`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`,
+                ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
+            },
+            body: JSON.stringify({ amount: parseFloat(amount), idempotencyKey })
+        });
+
+        if (!response.ok) throw new Error('Topup failed');
+
+        showMessage('topupSuccess', `Successfully added ₹${amount}`);
+        document.getElementById('formTopup').reset();
+        setTimeout(() => {
+            bootstrap.Modal.getInstance(document.getElementById('topupModal')).hide();
+        }, 2000);
+        
+        loadBalance();
+        loadTransactions();
+    } catch (err) {
+        showMessage('topupError', 'Error: ' + err.message, true);
+    }
+}
+
+// Handle Withdraw
+async function handleWithdraw(e) {
+    e.preventDefault();
+    const amount = document.getElementById('withdrawAmount').value;
+    const idempotencyKey = document.getElementById('withdrawKey').value || null;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/wallet/withdraw`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`,
+                ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
+            },
+            body: JSON.stringify({ amount: parseFloat(amount), idempotencyKey })
+        });
+
+        if (!response.ok) throw new Error('Withdrawal failed');
+
+        showMessage('withdrawSuccess', `Successfully withdrawn ₹${amount}`);
+        document.getElementById('formWithdraw').reset();
+        setTimeout(() => {
+            bootstrap.Modal.getInstance(document.getElementById('withdrawModal')).hide();
+        }, 2000);
+        
+        loadBalance();
+        loadTransactions();
+    } catch (err) {
+        showMessage('withdrawError', 'Error: ' + err.message, true);
+    }
+}
+
+// Handle Transfer
+async function handleTransfer(e) {
+    e.preventDefault();
+    const recipientEmail = document.getElementById('transferEmail').value;
+    const amount = document.getElementById('transferAmount').value;
+    const idempotencyKey = document.getElementById('transferKey').value || null;
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/wallet/transfer`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`,
+                ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
+            },
+            body: JSON.stringify({ recipientEmail, amount: parseFloat(amount), idempotencyKey })
+        });
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.message || 'Transfer failed');
+        }
+
+        showMessage('transferSuccess', `Successfully transferred ₹${amount} to ${recipientEmail}`);
+        document.getElementById('formTransfer').reset();
+        setTimeout(() => {
+            bootstrap.Modal.getInstance(document.getElementById('transferModal')).hide();
+        }, 2000);
+        
+        loadBalance();
+        loadTransactions();
+    } catch (err) {
+        showMessage('transferError', 'Error: ' + err.message, true);
+    }
+}
+
+// Logout
+function logout() {
+    authToken = null;
+    currentUser = null;
+    localStorage.removeItem('authToken');
+    showAuth();
+    document.getElementById('loginForm').style.display = 'block';
+    document.getElementById('registerForm').style.display = 'none';
+    document.getElementById('formLogin').reset();
+    document.getElementById('formRegister').reset();
+}
+
+// Utility Functions
+function showMessage(elementId, message, isError = false) {
+    const el = document.getElementById(elementId);
+    el.textContent = message;
+    el.style.display = 'block';
+    
+    if (!isError) {
+        setTimeout(() => el.style.display = 'none', 5000);
+    }
+}
+
+function formatTransactionType(type) {
+    const types = {
+        'TOPUP': 'Added Money',
+        'WITHDRAWAL': 'Withdrawn',
+        'TRANSFER': 'Sent',
+        'RECEIVED': 'Received'
+    };
+    return types[type] || type;
+}
+
+function getTransactionIcon(type) {
+    const icons = {
+        'TOPUP': 'plus-circle success',
+        'WITHDRAWAL': 'minus-circle warning',
+        'TRANSFER': 'arrow-right-long danger',
+        'RECEIVED': 'arrow-left-long success'
+    };
+    return icons[type] || 'exchange-alt';
+}
+
+function getAmountClass(type) {
+    return (type === 'TOPUP' || type === 'RECEIVED') ? 'amount-positive' : 'amount-negative';
+}
+
+function getAmountSign(type) {
+    return (type === 'TOPUP' || type === 'RECEIVED') ? '+' : '-';
+}
