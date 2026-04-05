@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -33,6 +34,20 @@ public class WalletService {
     public WalletService(UserRepository userRepository, TransactionRepository transactionRepository) {
         this.userRepository = userRepository;
         this.transactionRepository = transactionRepository;
+    }
+
+    private User resolveRecipient(String identifier) {
+        String value = identifier == null ? "" : identifier.trim();
+        if (value.isEmpty()) {
+            throw new InvalidTransactionException("Recipient identifier is required");
+        }
+
+        Optional<User> recipient = value.contains("@")
+                ? userRepository.findByEmail(value)
+                : userRepository.findByPhoneNumber(value);
+
+        return recipient.orElseThrow(() ->
+                new ResourceNotFoundException("Recipient not found. Use registered email or phone."));
     }
 
     @Transactional
@@ -153,8 +168,7 @@ public class WalletService {
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sender not found"));
 
-        User recipient = userRepository.findByEmail(request.getRecipientEmail())
-                .orElseThrow(() -> new ResourceNotFoundException("Recipient not found"));
+        User recipient = resolveRecipient(request.getRecipientIdentifier());
 
         if (sender.getId().equals(recipient.getId())) {
             throw new InvalidTransactionException("Cannot transfer to yourself");

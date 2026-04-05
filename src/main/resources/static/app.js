@@ -3,6 +3,42 @@ const API_BASE_URL = 'http://localhost:8080';
 let authToken = localStorage.getItem('authToken');
 let currentUser = null;
 
+function parseAmount(value) {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? amount : NaN;
+}
+
+function isValidAmount(value) {
+    const amount = parseAmount(value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+        return false;
+    }
+    return /^\d+(\.\d{1,2})?$/.test(String(value).trim());
+}
+
+function parseErrorMessage(payload, fallback) {
+    if (!payload) return fallback;
+    if (typeof payload === 'string') return payload;
+    return payload.message || payload.error || fallback;
+}
+
+async function handleApiError(response, fallback) {
+    let payload = null;
+    try {
+        payload = await response.json();
+    } catch (e) {
+        payload = null;
+    }
+    throw new Error(parseErrorMessage(payload, fallback));
+}
+
+function ensureAuthenticated() {
+    if (!authToken) {
+        logout();
+        throw new Error('Session expired. Please login again.');
+    }
+}
+
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
     if (authToken) {
@@ -107,27 +143,46 @@ async function handleRegister(e) {
 // Load Balance
 async function loadBalance() {
     try {
+        ensureAuthenticated();
         const response = await fetch(`${API_BASE_URL}/wallet/balance`, {
             headers: { 'Authorization': `Bearer ${authToken}` }
         });
 
-        if (!response.ok) throw new Error('Failed to load balance');
+        if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+                logout();
+                return;
+            }
+            throw new Error('Failed to load balance');
+        }
         
         const data = await response.json();
-        document.getElementById('balanceAmount').textContent = parseFloat(data.balance).toFixed(2);
+        const rawBalance = typeof data === 'number' || typeof data === 'string' ? data : data.balance;
+        const balance = parseAmount(rawBalance);
+        document.getElementById('balanceAmount').textContent = Number.isFinite(balance)
+            ? balance.toFixed(2)
+            : '0.00';
     } catch (err) {
         console.error('Balance load error:', err);
+        document.getElementById('balanceAmount').textContent = '0.00';
     }
 }
 
 // Load Transactions
 async function loadTransactions() {
     try {
+        ensureAuthenticated();
         const response = await fetch(`${API_BASE_URL}/wallet/transactions?page=0&size=10`, {
             headers: { 'Authorization': `Bearer ${authToken}` }
         });
 
-        if (!response.ok) throw new Error('Failed to load transactions');
+        if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+                logout();
+                return;
+            }
+            throw new Error('Failed to load transactions');
+        }
         
         const data = await response.json();
         const transactionsList = document.getElementById('transactionsList');
@@ -147,7 +202,7 @@ async function loadTransactions() {
                     <div class="transaction-date">${new Date(tx.createdAt).toLocaleString()}</div>
                 </div>
                 <div class="transaction-amount ${getAmountClass(tx.type)}">
-                    ${getAmountSign(tx.type)}₹${parseFloat(tx.amount).toFixed(2)}
+                    ${getAmountSign(tx.type)}₹${(parseAmount(tx.amount) || 0).toFixed(2)}
                 </div>
             </div>
         `).join('');
@@ -160,9 +215,20 @@ async function loadTransactions() {
 async function handleTopup(e) {
     e.preventDefault();
     const amount = document.getElementById('topupAmount').value;
+    const verified = document.getElementById('topupVerify').checked;
     const idempotencyKey = document.getElementById('topupKey').value || null;
 
+    if (!isValidAmount(amount)) {
+        showMessage('topupError', 'Enter a valid amount greater than 0 with up to 2 decimals.', true);
+        return;
+    }
+    if (!verified) {
+        showMessage('topupError', 'Please confirm verification before topup.', true);
+        return;
+    }
+
     try {
+        ensureAuthenticated();
         const response = await fetch(`${API_BASE_URL}/wallet/topup`, {
             method: 'POST',
             headers: {
@@ -173,7 +239,9 @@ async function handleTopup(e) {
             body: JSON.stringify({ amount: parseFloat(amount), idempotencyKey })
         });
 
-        if (!response.ok) throw new Error('Topup failed');
+        if (!response.ok) {
+            await handleApiError(response, 'Topup failed');
+        }
 
         showMessage('topupSuccess', `Successfully added ₹${amount}`);
         document.getElementById('formTopup').reset();
@@ -192,9 +260,20 @@ async function handleTopup(e) {
 async function handleWithdraw(e) {
     e.preventDefault();
     const amount = document.getElementById('withdrawAmount').value;
+    const verified = document.getElementById('withdrawVerify').checked;
     const idempotencyKey = document.getElementById('withdrawKey').value || null;
 
+    if (!isValidAmount(amount)) {
+        showMessage('withdrawError', 'Enter a valid amount greater than 0 with up to 2 decimals.', true);
+        return;
+    }
+    if (!verified) {
+        showMessage('withdrawError', 'Please confirm verification before withdrawal.', true);
+        return;
+    }
+
     try {
+        ensureAuthenticated();
         const response = await fetch(`${API_BASE_URL}/wallet/withdraw`, {
             method: 'POST',
             headers: {
@@ -205,7 +284,9 @@ async function handleWithdraw(e) {
             body: JSON.stringify({ amount: parseFloat(amount), idempotencyKey })
         });
 
-        if (!response.ok) throw new Error('Withdrawal failed');
+        if (!response.ok) {
+            await handleApiError(response, 'Withdrawal failed');
+        }
 
         showMessage('withdrawSuccess', `Successfully withdrawn ₹${amount}`);
         document.getElementById('formWithdraw').reset();
@@ -223,11 +304,26 @@ async function handleWithdraw(e) {
 // Handle Transfer
 async function handleTransfer(e) {
     e.preventDefault();
-    const recipientEmail = document.getElementById('transferEmail').value;
+    const recipientIdentifier = document.getElementById('transferIdentifier').value.trim();
     const amount = document.getElementById('transferAmount').value;
+    const verified = document.getElementById('transferVerify').checked;
     const idempotencyKey = document.getElementById('transferKey').value || null;
 
+    if (!recipientIdentifier) {
+        showMessage('transferError', 'Enter recipient email or phone.', true);
+        return;
+    }
+    if (!isValidAmount(amount)) {
+        showMessage('transferError', 'Enter a valid amount greater than 0 with up to 2 decimals.', true);
+        return;
+    }
+    if (!verified) {
+        showMessage('transferError', 'Please confirm recipient and amount before transfer.', true);
+        return;
+    }
+
     try {
+        ensureAuthenticated();
         const response = await fetch(`${API_BASE_URL}/wallet/transfer`, {
             method: 'POST',
             headers: {
@@ -235,15 +331,14 @@ async function handleTransfer(e) {
                 'Authorization': `Bearer ${authToken}`,
                 ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
             },
-            body: JSON.stringify({ recipientEmail, amount: parseFloat(amount), idempotencyKey })
+            body: JSON.stringify({ recipientIdentifier, amount: parseFloat(amount), idempotencyKey })
         });
 
         if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.message || 'Transfer failed');
+            await handleApiError(response, 'Transfer failed');
         }
 
-        showMessage('transferSuccess', `Successfully transferred ₹${amount} to ${recipientEmail}`);
+        showMessage('transferSuccess', `Successfully transferred ₹${amount} to ${recipientIdentifier}`);
         document.getElementById('formTransfer').reset();
         setTimeout(() => {
             bootstrap.Modal.getInstance(document.getElementById('transferModal')).hide();
@@ -291,10 +386,10 @@ function formatTransactionType(type) {
 
 function getTransactionIcon(type) {
     const icons = {
-        'TOPUP': 'plus-circle success',
-        'WITHDRAWAL': 'minus-circle warning',
-        'TRANSFER': 'arrow-right-long danger',
-        'RECEIVED': 'arrow-left-long success'
+        'TOPUP': 'plus-circle',
+        'WITHDRAWAL': 'minus-circle',
+        'TRANSFER': 'arrow-right-long',
+        'RECEIVED': 'arrow-left-long'
     };
     return icons[type] || 'exchange-alt';
 }

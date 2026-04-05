@@ -396,6 +396,10 @@
                         <input type="number" class="form-control" placeholder="Amount (₹)" id="topupAmount" step="0.01" min="1" required>
                         <input type="text" class="form-control" placeholder="Idempotency Key (Optional)" id="topupKey">
                         <small class="text-muted d-block mb-3">Idempotency key ensures duplicate requests are handled safely</small>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="topupVerify" required>
+                            <label class="form-check-label" for="topupVerify">I confirm this topup request</label>
+                        </div>
                         <button type="submit" class="btn btn-primary w-100">Add Money</button>
                     </form>
                 </div>
@@ -418,6 +422,10 @@
                         <input type="number" class="form-control" placeholder="Amount (₹)" id="withdrawAmount" step="0.01" min="1" required>
                         <input type="text" class="form-control" placeholder="Idempotency Key (Optional)" id="withdrawKey">
                         <small class="text-muted d-block mb-3">Idempotency key ensures duplicate requests are handled safely</small>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="withdrawVerify" required>
+                            <label class="form-check-label" for="withdrawVerify">I confirm this withdrawal request</label>
+                        </div>
                         <button type="submit" class="btn btn-primary w-100">Withdraw</button>
                     </form>
                 </div>
@@ -437,10 +445,14 @@
                     <div class="error-message" id="transferError"></div>
                     <div class="success-message" id="transferSuccess"></div>
                     <form id="formTransfer">
-                        <input type="email" class="form-control" placeholder="Recipient Email" id="transferEmail" required>
+                        <input type="text" class="form-control" placeholder="Recipient Email or Mobile" id="transferIdentifier" required>
                         <input type="number" class="form-control" placeholder="Amount (₹)" id="transferAmount" step="0.01" min="1" required>
                         <input type="text" class="form-control" placeholder="Idempotency Key (Optional)" id="transferKey">
-                        <small class="text-muted d-block mb-3">Idempotency key ensures duplicate requests are handled safely</small>
+                        <small class="text-muted d-block mb-3">Use recipient's registered email or phone. Idempotency key prevents duplicates.</small>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="transferVerify" required>
+                            <label class="form-check-label" for="transferVerify">I confirm recipient and transfer amount</label>
+                        </div>
                         <button type="submit" class="btn btn-primary w-100">Send Money</button>
                     </form>
                 </div>

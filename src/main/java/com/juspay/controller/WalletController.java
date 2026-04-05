@@ -81,7 +81,7 @@ public class WalletController {
             @Valid @RequestBody TransferRequest request) {
         Long senderId = getUserIdFromAuth(authentication);
         log.info("Transfer request from userId: {}, recipient: {}, amount: {}", 
-                senderId, request.getRecipientEmail(), request.getAmount());
+            senderId, request.getRecipientIdentifier(), request.getAmount());
         TransactionResponse response = walletService.transfer(senderId, request);
         return ResponseEntity.ok(response);
     }
