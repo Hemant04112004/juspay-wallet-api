@@ -186,32 +186,29 @@ class WalletServiceTest {
     @Test
     void testConcurrentTransfers_RaceCondition() throws InterruptedException {
         // Arrange
-        User sender = User.builder()
+        final User sender = userRepository.save(User.builder()
                 .email("sender@example.com")
                 .fullName("Sender")
                 .passwordHash("hash")
                 .walletBalance(BigDecimal.valueOf(1000))
                 .isActive(true)
-                .build();
-        sender = userRepository.save(sender);
+                .build());
 
-        User receiver1 = User.builder()
+        final User receiver1 = userRepository.save(User.builder()
                 .email("receiver1@example.com")
                 .fullName("Receiver 1")
                 .passwordHash("hash")
                 .walletBalance(BigDecimal.ZERO)
                 .isActive(true)
-                .build();
-        receiver1 = userRepository.save(receiver1);
+                .build());
 
-        User receiver2 = User.builder()
+        final User receiver2 = userRepository.save(User.builder()
                 .email("receiver2@example.com")
                 .fullName("Receiver 2")
                 .passwordHash("hash")
                 .walletBalance(BigDecimal.ZERO)
                 .isActive(true)
-                .build();
-        receiver2 = userRepository.save(receiver2);
+                .build());
 
         ExecutorService executor = Executors.newFixedThreadPool(2);
         CountDownLatch latch = new CountDownLatch(2);
