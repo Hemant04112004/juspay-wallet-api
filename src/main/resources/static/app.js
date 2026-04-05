@@ -60,16 +60,27 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Form event listeners
-    document.getElementById('formLogin').addEventListener('submit', handleLogin);
-    document.getElementById('formRegister').addEventListener('submit', handleRegister);
-    document.getElementById('formTopup').addEventListener('submit', handleTopup);
-    document.getElementById('formWithdraw').addEventListener('submit', handleWithdraw);
-    document.getElementById('formTransfer').addEventListener('submit', handleTransfer);
-    document.getElementById('logoutBtn').addEventListener('click', logout);
-    document.getElementById('sendEmailOtpBtn').addEventListener('click', () => sendOtp('EMAIL'));
-    document.getElementById('verifyEmailOtpBtn').addEventListener('click', () => verifyOtp('EMAIL'));
-    document.getElementById('sendMobileOtpBtn').addEventListener('click', () => sendOtp('MOBILE'));
-    document.getElementById('verifyMobileOtpBtn').addEventListener('click', () => verifyOtp('MOBILE'));
+    const formLogin = document.getElementById('formLogin');
+    const formRegister = document.getElementById('formRegister');
+    const formTopup = document.getElementById('formTopup');
+    const formWithdraw = document.getElementById('formWithdraw');
+    const formTransfer = document.getElementById('formTransfer');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const sendEmailOtpBtn = document.getElementById('sendEmailOtpBtn');
+    const verifyEmailOtpBtn = document.getElementById('verifyEmailOtpBtn');
+    const sendMobileOtpBtn = document.getElementById('sendMobileOtpBtn');
+    const verifyMobileOtpBtn = document.getElementById('verifyMobileOtpBtn');
+
+    if (formLogin) formLogin.addEventListener('submit', handleLogin);
+    if (formRegister) formRegister.addEventListener('submit', handleRegister);
+    if (formTopup) formTopup.addEventListener('submit', handleTopup);
+    if (formWithdraw) formWithdraw.addEventListener('submit', handleWithdraw);
+    if (formTransfer) formTransfer.addEventListener('submit', handleTransfer);
+    if (logoutBtn) logoutBtn.addEventListener('click', logout);
+    if (sendEmailOtpBtn) sendEmailOtpBtn.addEventListener('click', () => sendOtp('EMAIL'));
+    if (verifyEmailOtpBtn) verifyEmailOtpBtn.addEventListener('click', () => verifyOtp('EMAIL'));
+    if (sendMobileOtpBtn) sendMobileOtpBtn.addEventListener('click', () => sendOtp('MOBILE'));
+    if (verifyMobileOtpBtn) verifyMobileOtpBtn.addEventListener('click', () => verifyOtp('MOBILE'));
 });
 
 // Toggle between login and register forms
