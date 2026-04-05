@@ -49,9 +49,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(authz -> authz
                         .requestMatchers("/", "/index.html", "/**/*.js", "/**/*.css", "/**/*.html", 
-                                "/auth/register", "/auth/login", "/v3/api-docs/**", "/swagger-ui/**", 
-                                "/swagger-ui.html").permitAll()
-                        .anyRequest().authenticated()
+                            "/auth/register", "/auth/login", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/static/**").permitAll()
+                .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
