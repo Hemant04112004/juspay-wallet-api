@@ -2,7 +2,11 @@ package com.juspay.controller;
 
 import com.juspay.dto.UserLoginRequest;
 import com.juspay.dto.UserLoginResponse;
+import com.juspay.dto.UserProfileResponse;
 import com.juspay.dto.UserRegisterRequest;
+import com.juspay.dto.VerifyOtpRequest;
+import com.juspay.dto.SendOtpRequest;
+import com.juspay.dto.OtpActionResponse;
 import com.juspay.entity.User;
 import com.juspay.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -39,5 +44,24 @@ public class AuthController {
         log.info("User login request for email: {}", request.getEmail());
         UserLoginResponse response = userService.login(request);
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Get current user profile")
+    public ResponseEntity<UserProfileResponse> me(Authentication authentication) {
+        Long userId = (Long) authentication.getDetails();
+        return ResponseEntity.ok(userService.getCurrentUserProfile(userId));
+    }
+
+    @PostMapping("/otp/send")
+    @Operation(summary = "Send OTP to email or mobile")
+    public ResponseEntity<OtpActionResponse> sendOtp(@Valid @RequestBody SendOtpRequest request) {
+        return ResponseEntity.ok(userService.sendOtp(request));
+    }
+
+    @PostMapping("/otp/verify")
+    @Operation(summary = "Verify OTP for email or mobile")
+    public ResponseEntity<OtpActionResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok(userService.verifyOtp(request));
     }
 }

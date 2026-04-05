@@ -36,6 +36,12 @@ public class WalletService {
         this.transactionRepository = transactionRepository;
     }
 
+    private void ensureUserVerified(User user) {
+        if (!Boolean.TRUE.equals(user.getEmailVerified()) || !Boolean.TRUE.equals(user.getPhoneVerified())) {
+            throw new InvalidTransactionException("Complete email and mobile OTP verification before wallet operations");
+        }
+    }
+
     private User resolveRecipient(String identifier) {
         String value = identifier == null ? "" : identifier.trim();
         if (value.isEmpty()) {
@@ -67,6 +73,7 @@ public class WalletService {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        ensureUserVerified(user);
 
         Transaction transaction = Transaction.builder()
                 .user(user)
@@ -115,6 +122,7 @@ public class WalletService {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        ensureUserVerified(user);
 
         if (user.getWalletBalance().compareTo(request.getAmount()) < 0) {
             throw new InsufficientBalanceException("Insufficient balance. Available: " + user.getWalletBalance());
@@ -167,6 +175,7 @@ public class WalletService {
 
         User sender = userRepository.findById(senderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sender not found"));
+        ensureUserVerified(sender);
 
         User recipient = resolveRecipient(request.getRecipientIdentifier());
 

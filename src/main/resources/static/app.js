@@ -41,8 +41,18 @@ function ensureAuthenticated() {
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', () => {
+    const savedUser = localStorage.getItem('currentUser');
+    if (savedUser) {
+        try {
+            currentUser = JSON.parse(savedUser);
+        } catch (e) {
+            currentUser = null;
+        }
+    }
+
     if (authToken) {
         showDashboard();
+        loadCurrentUser();
         loadBalance();
         loadTransactions();
     } else {
@@ -56,6 +66,10 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('formWithdraw').addEventListener('submit', handleWithdraw);
     document.getElementById('formTransfer').addEventListener('submit', handleTransfer);
     document.getElementById('logoutBtn').addEventListener('click', logout);
+    document.getElementById('sendEmailOtpBtn').addEventListener('click', () => sendOtp('EMAIL'));
+    document.getElementById('verifyEmailOtpBtn').addEventListener('click', () => verifyOtp('EMAIL'));
+    document.getElementById('sendMobileOtpBtn').addEventListener('click', () => sendOtp('MOBILE'));
+    document.getElementById('verifyMobileOtpBtn').addEventListener('click', () => verifyOtp('MOBILE'));
 });
 
 // Toggle between login and register forms
@@ -80,6 +94,119 @@ function showDashboard() {
     document.getElementById('logoutBtn').classList.remove('d-none');
 }
 
+function setVerificationStatus(user) {
+    const emailStatus = document.getElementById('emailStatus');
+    const mobileStatus = document.getElementById('mobileStatus');
+
+    const emailOk = Boolean(user && user.emailVerified);
+    const mobileOk = Boolean(user && user.phoneVerified);
+
+    emailStatus.textContent = emailOk ? 'Verified' : 'Pending';
+    emailStatus.className = emailOk ? 'status-ok' : 'status-pending';
+
+    mobileStatus.textContent = mobileOk ? 'Verified' : 'Pending';
+    mobileStatus.className = mobileOk ? 'status-ok' : 'status-pending';
+
+    const panel = document.getElementById('verificationPanel');
+    panel.style.display = emailOk && mobileOk ? 'none' : 'block';
+}
+
+function updateUserDisplay(user) {
+    const identity = user && user.fullName
+        ? `${user.fullName} (${user.email || ''})`
+        : (user && user.email ? user.email : '-');
+    document.getElementById('userEmail').textContent = identity;
+    setVerificationStatus(user || {});
+}
+
+async function loadCurrentUser() {
+    try {
+        ensureAuthenticated();
+        const response = await fetch(`${API_BASE_URL}/auth/me`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+
+        if (!response.ok) {
+            if (response.status === 401 || response.status === 403) {
+                logout();
+                return;
+            }
+            throw new Error('Failed to load user profile');
+        }
+
+        const user = await response.json();
+        currentUser = user;
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        updateUserDisplay(user);
+    } catch (err) {
+        console.error('Profile load error:', err);
+    }
+}
+
+function getIdentifierForChannel(channel) {
+    if (!currentUser) {
+        throw new Error('Login required');
+    }
+    if (channel === 'EMAIL') {
+        return currentUser.email;
+    }
+    if (!currentUser.phoneNumber) {
+        throw new Error('No phone number found in your profile');
+    }
+    return currentUser.phoneNumber;
+}
+
+async function sendOtp(channel) {
+    try {
+        const identifier = getIdentifierForChannel(channel);
+        const response = await fetch(`${API_BASE_URL}/auth/otp/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, channel })
+        });
+
+        if (!response.ok) {
+            await handleApiError(response, 'Failed to send OTP');
+        }
+
+        const payload = await response.json();
+        showMessage('verificationSuccess', `${payload.message}. Demo OTP: ${payload.demoOtp}`);
+        showMessage('verificationError', '', true);
+    } catch (err) {
+        showMessage('verificationError', 'Error: ' + err.message, true);
+    }
+}
+
+async function verifyOtp(channel) {
+    try {
+        const identifier = getIdentifierForChannel(channel);
+        const inputId = channel === 'EMAIL' ? 'emailOtpInput' : 'mobileOtpInput';
+        const otp = document.getElementById(inputId).value.trim();
+
+        if (!/^\d{6}$/.test(otp)) {
+            throw new Error('Enter a valid 6-digit OTP');
+        }
+
+        const response = await fetch(`${API_BASE_URL}/auth/otp/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, channel, otp })
+        });
+
+        if (!response.ok) {
+            await handleApiError(response, 'Failed to verify OTP');
+        }
+
+        const payload = await response.json();
+        showMessage('verificationSuccess', payload.message);
+        showMessage('verificationError', '', true);
+        document.getElementById(inputId).value = '';
+        await loadCurrentUser();
+    } catch (err) {
+        showMessage('verificationError', 'Error: ' + err.message, true);
+    }
+}
+
 // Handle Login
 async function handleLogin(e) {
     e.preventDefault();
@@ -99,13 +226,22 @@ async function handleLogin(e) {
 
         const data = await response.json();
         authToken = data.accessToken;
-        currentUser = { email: data.email, fullName: data.fullName, id: data.id };
+        currentUser = {
+            id: data.id,
+            email: data.email,
+            fullName: data.fullName,
+            phoneNumber: data.phoneNumber,
+            emailVerified: data.emailVerified,
+            phoneVerified: data.phoneVerified
+        };
         
         localStorage.setItem('authToken', authToken);
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
         document.getElementById('formLogin').reset();
         
         showDashboard();
-        document.getElementById('userEmail').textContent = data.fullName || data.email;
+        updateUserDisplay(currentUser);
+        loadCurrentUser();
         loadBalance();
         loadTransactions();
     } catch (err) {
@@ -356,6 +492,7 @@ function logout() {
     authToken = null;
     currentUser = null;
     localStorage.removeItem('authToken');
+    localStorage.removeItem('currentUser');
     showAuth();
     document.getElementById('loginForm').style.display = 'block';
     document.getElementById('registerForm').style.display = 'none';
@@ -366,6 +503,10 @@ function logout() {
 // Utility Functions
 function showMessage(elementId, message, isError = false) {
     const el = document.getElementById(elementId);
+    if (!message) {
+        el.style.display = 'none';
+        return;
+    }
     el.textContent = message;
     el.style.display = 'block';
     

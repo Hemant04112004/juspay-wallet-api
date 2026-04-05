@@ -37,6 +37,7 @@
             font-weight: 700;
             font-size: 1.5rem;
             background: linear-gradient(135deg, #fff, var(--secondary));
+            background-clip: text;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -62,6 +63,7 @@
         
         .auth-card h2 {
             background: linear-gradient(135deg, var(--secondary), #6C3CE3);
+            background-clip: text;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             margin-bottom: 30px;
@@ -155,6 +157,29 @@
             font-size: 14px;
             opacity: 0.8;
             margin-bottom: 20px;
+        }
+
+        .verification-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+
+        .verification-status {
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .status-ok {
+            color: #4ade80;
+            font-weight: 600;
+        }
+
+        .status-pending {
+            color: #facc15;
+            font-weight: 600;
         }
         
         .action-grid {
@@ -348,8 +373,42 @@
                 <div class="balance-label">Your Balance</div>
                 <div class="balance-amount">₹<span id="balanceAmount">0.00</span></div>
                 <div class="user-info">
-                    <i class="fas fa-user"></i> <span id="userEmail">user@example.com</span>
+                    <i class="fas fa-user"></i> <span id="userEmail">-</span>
                 </div>
+            </div>
+
+            <div class="verification-panel" id="verificationPanel">
+                <h5><i class="fas fa-shield-alt"></i> Verification Center</h5>
+                <p class="small mb-3">Complete both verifications to enable topup, withdraw, and transfer.</p>
+                <div class="verification-status">Email: <span id="emailStatus" class="status-pending">Pending</span></div>
+                <div class="verification-status mb-3">Mobile: <span id="mobileStatus" class="status-pending">Pending</span></div>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <button id="sendEmailOtpBtn" class="btn btn-primary w-100">Send Email OTP</button>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" maxlength="6" id="emailOtpInput" class="form-control" placeholder="Email OTP">
+                    </div>
+                    <div class="col-md-4">
+                        <button id="verifyEmailOtpBtn" class="btn btn-primary w-100">Verify Email</button>
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <button id="sendMobileOtpBtn" class="btn btn-primary w-100">Send Mobile OTP</button>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" maxlength="6" id="mobileOtpInput" class="form-control" placeholder="Mobile OTP">
+                    </div>
+                    <div class="col-md-4">
+                        <button id="verifyMobileOtpBtn" class="btn btn-primary w-100">Verify Mobile</button>
+                    </div>
+                </div>
+
+                <div class="success-message" id="verificationSuccess"></div>
+                <div class="error-message" id="verificationError"></div>
             </div>
 
             <!-- Action Grid -->
