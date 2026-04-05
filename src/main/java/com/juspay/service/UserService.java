@@ -96,63 +96,73 @@ public class UserService {
     }
 
     @Transactional
-    public OtpActionResponse sendOtp(SendOtpRequest request) {
-        User user = resolveUserByIdentifier(request.getIdentifier(), request.getChannel());
-        String target = request.getChannel() == SendOtpRequest.Channel.EMAIL ? user.getEmail() : user.getPhoneNumber();
-        String otp = otpService.generateOtp(request.getChannel().name(), target);
+    public OtpActionResponse sendOtp(Long userId, SendOtpRequest.Channel channel) {
+        if (channel != SendOtpRequest.Channel.EMAIL) {
+            throw new InvalidTransactionException("Only EMAIL OTP is enabled");
+        }
+        User user = getUserById(userId);
+        String target = getTargetForSendChannel(user, channel);
+        otpService.generateOtp(channel.name(), target);
 
         return OtpActionResponse.builder()
                 .success(true)
-                .message("OTP sent successfully")
-                .channel(request.getChannel().name())
-                .target(target)
+                .message("OTP sent successfully to " + maskIdentifier(target))
+                .channel(channel.name())
+                .target(maskIdentifier(target))
                 .expiresInSeconds(300)
-                .demoOtp(otp)
                 .build();
     }
 
+    private String maskIdentifier(String identifier) {
+        if (identifier == null || identifier.length() < 3) {
+            return "***";
+        }
+        // Mask email as: a***@example.com
+        if (identifier.contains("@")) {
+            String[] parts = identifier.split("@");
+            return parts[0].charAt(0) + "***@" + parts[1];
+        }
+        // Mask phone as: +91****99 (last 2 digits visible)
+        return "+" + identifier.substring(0, 2) + "****" + identifier.substring(identifier.length() - 2);
+    }
+
     @Transactional
-    public OtpActionResponse verifyOtp(VerifyOtpRequest request) {
-        User user = resolveUserByIdentifier(request.getIdentifier(), request.getChannel());
-        String target = request.getChannel() == VerifyOtpRequest.Channel.EMAIL ? user.getEmail() : user.getPhoneNumber();
-        boolean verified = otpService.verifyOtp(request.getChannel().name(), target, request.getOtp());
+    public OtpActionResponse verifyOtp(Long userId, VerifyOtpRequest.Channel channel, String otp) {
+        if (channel != VerifyOtpRequest.Channel.EMAIL) {
+            throw new InvalidTransactionException("Only EMAIL OTP is enabled");
+        }
+        User user = getUserById(userId);
+        String target = getTargetForVerifyChannel(user, channel);
+        boolean verified = otpService.verifyOtp(channel.name(), target, otp);
 
         if (!verified) {
             throw new InvalidTransactionException("Invalid or expired OTP");
         }
 
-        if (request.getChannel() == VerifyOtpRequest.Channel.EMAIL) {
-            user.setEmailVerified(true);
-        } else {
-            user.setPhoneVerified(true);
-        }
+        user.setEmailVerified(true);
         userRepository.save(user);
 
         return OtpActionResponse.builder()
                 .success(true)
-                .message(request.getChannel().name() + " verified successfully")
-                .channel(request.getChannel().name())
+                .message(channel.name() + " verified successfully")
+                .channel(channel.name())
                 .target(target)
                 .expiresInSeconds(0)
                 .build();
     }
 
-    private User resolveUserByIdentifier(String identifier, SendOtpRequest.Channel channel) {
-        if (channel == SendOtpRequest.Channel.EMAIL) {
-            return userRepository.findByEmail(identifier)
-                    .orElseThrow(() -> new ResourceNotFoundException("User not found for email"));
+    private String getTargetForSendChannel(User user, SendOtpRequest.Channel channel) {
+        if (channel != SendOtpRequest.Channel.EMAIL) {
+            throw new InvalidTransactionException("Only EMAIL OTP is enabled");
         }
-        return userRepository.findByPhoneNumber(identifier)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found for phone number"));
+        return user.getEmail();
     }
 
-    private User resolveUserByIdentifier(String identifier, VerifyOtpRequest.Channel channel) {
-        if (channel == VerifyOtpRequest.Channel.EMAIL) {
-            return userRepository.findByEmail(identifier)
-                    .orElseThrow(() -> new ResourceNotFoundException("User not found for email"));
+    private String getTargetForVerifyChannel(User user, VerifyOtpRequest.Channel channel) {
+        if (channel != VerifyOtpRequest.Channel.EMAIL) {
+            throw new InvalidTransactionException("Only EMAIL OTP is enabled");
         }
-        return userRepository.findByPhoneNumber(identifier)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found for phone number"));
+        return user.getEmail();
     }
 
     public User getUserById(Long userId) {

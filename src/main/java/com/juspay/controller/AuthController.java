@@ -55,13 +55,17 @@ public class AuthController {
 
     @PostMapping("/otp/send")
     @Operation(summary = "Send OTP to email or mobile")
-    public ResponseEntity<OtpActionResponse> sendOtp(@Valid @RequestBody SendOtpRequest request) {
-        return ResponseEntity.ok(userService.sendOtp(request));
+    public ResponseEntity<OtpActionResponse> sendOtp(Authentication authentication,
+                                                     @Valid @RequestBody SendOtpRequest request) {
+        Long userId = (Long) authentication.getDetails();
+        return ResponseEntity.ok(userService.sendOtp(userId, request.getChannel()));
     }
 
     @PostMapping("/otp/verify")
     @Operation(summary = "Verify OTP for email or mobile")
-    public ResponseEntity<OtpActionResponse> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
-        return ResponseEntity.ok(userService.verifyOtp(request));
+    public ResponseEntity<OtpActionResponse> verifyOtp(Authentication authentication,
+                                                       @Valid @RequestBody VerifyOtpRequest request) {
+        Long userId = (Long) authentication.getDetails();
+        return ResponseEntity.ok(userService.verifyOtp(userId, request.getChannel(), request.getOtp()));
     }
 }

@@ -37,8 +37,8 @@ public class WalletService {
     }
 
     private void ensureUserVerified(User user) {
-        if (!Boolean.TRUE.equals(user.getEmailVerified()) || !Boolean.TRUE.equals(user.getPhoneVerified())) {
-            throw new InvalidTransactionException("Complete email and mobile OTP verification before wallet operations");
+        if (!Boolean.TRUE.equals(user.getEmailVerified())) {
+            throw new InvalidTransactionException("Complete email OTP verification before wallet operations");
         }
     }
 
@@ -80,6 +80,9 @@ public class WalletService {
                 .type(Transaction.TransactionType.TOPUP)
                 .amount(request.getAmount())
                 .status(Transaction.TransactionStatus.PENDING)
+            .description(request.getRazorpayOrderId() != null && !request.getRazorpayOrderId().isBlank()
+                ? "Razorpay Order: " + request.getRazorpayOrderId().trim()
+                : "Wallet topup")
                 .idempotencyKey(request.getIdempotencyKey())
                 .build();
 

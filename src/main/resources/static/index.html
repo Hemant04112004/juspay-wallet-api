@@ -238,9 +238,6 @@
         }
         
         .transaction-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
             padding: 15px 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         }
@@ -251,6 +248,73 @@
         
         .transaction-info {
             flex: 1;
+        }
+
+        .transaction-summary {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            gap: 12px;
+        }
+
+        .transaction-summary:hover .transaction-type {
+            color: var(--secondary);
+        }
+
+        .transaction-expand-icon {
+            transition: transform 0.25s ease;
+            opacity: 0.7;
+            margin-left: 10px;
+        }
+
+        .transaction-item.expanded .transaction-expand-icon {
+            transform: rotate(180deg);
+            opacity: 1;
+        }
+
+        .transaction-details {
+            display: none;
+            margin-top: 12px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            padding-top: 12px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.88);
+        }
+
+        .transaction-item.expanded .transaction-details {
+            display: block;
+        }
+
+        .transaction-details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 8px 16px;
+            margin-bottom: 10px;
+        }
+
+        .tx-label {
+            opacity: 0.65;
+            margin-right: 6px;
+        }
+
+        .razorpay-proof {
+            background: rgba(0, 212, 255, 0.08);
+            border: 1px solid rgba(0, 212, 255, 0.25);
+            border-radius: 10px;
+            padding: 10px;
+            margin-top: 8px;
+        }
+
+        .razorpay-proof h6 {
+            margin: 0 0 8px 0;
+            font-size: 13px;
+            color: var(--secondary);
+        }
+
+        .proof-muted {
+            opacity: 0.7;
+            font-size: 12px;
         }
         
         .transaction-type {
@@ -379,9 +443,9 @@
 
             <div class="verification-panel" id="verificationPanel">
                 <h5><i class="fas fa-shield-alt"></i> Verification Center</h5>
-                <p class="small mb-3">Complete both verifications to enable topup, withdraw, and transfer.</p>
+                <p class="small mb-3">Complete email verification to enable topup, withdraw, and transfer.</p>
                 <div class="verification-status">Email: <span id="emailStatus" class="status-pending">Pending</span></div>
-                <div class="verification-status mb-3">Mobile: <span id="mobileStatus" class="status-pending">Pending</span></div>
+                <div class="verification-status mb-3">Mobile OTP is disabled.</div>
 
                 <div class="row g-2 mb-2">
                     <div class="col-md-4">
@@ -392,18 +456,6 @@
                     </div>
                     <div class="col-md-4">
                         <button id="verifyEmailOtpBtn" class="btn btn-primary w-100">Verify Email</button>
-                    </div>
-                </div>
-
-                <div class="row g-2 mb-2">
-                    <div class="col-md-4">
-                        <button id="sendMobileOtpBtn" class="btn btn-primary w-100">Send Mobile OTP</button>
-                    </div>
-                    <div class="col-md-4">
-                        <input type="text" maxlength="6" id="mobileOtpInput" class="form-control" placeholder="Mobile OTP">
-                    </div>
-                    <div class="col-md-4">
-                        <button id="verifyMobileOtpBtn" class="btn btn-primary w-100">Verify Mobile</button>
                     </div>
                 </div>
 
@@ -455,6 +507,10 @@
                         <input type="number" class="form-control" placeholder="Amount (₹)" id="topupAmount" step="0.01" min="1" required>
                         <input type="text" class="form-control" placeholder="Idempotency Key (Optional)" id="topupKey">
                         <small class="text-muted d-block mb-3">Idempotency key ensures duplicate requests are handled safely</small>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="topupDemoSkipPayment">
+                            <label class="form-check-label" for="topupDemoSkipPayment">Demo mode: skip payment popup (no real payment)</label>
+                        </div>
                         <div class="form-check mb-3">
                             <input class="form-check-input" type="checkbox" id="topupVerify" required>
                             <label class="form-check-label" for="topupVerify">I confirm this topup request</label>
@@ -519,7 +575,8 @@
         </div>
     </div>
 
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
-    <script src="app.js?v=20260405-otp2"></script>
+    <script src="app.js?v=20260405-razorpay-topup"></script>
 </body>
 </html>

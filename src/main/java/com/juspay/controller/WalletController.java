@@ -1,10 +1,8 @@
 package com.juspay.controller;
 
-import com.juspay.dto.TopupRequest;
-import com.juspay.dto.TransactionResponse;
-import com.juspay.dto.TransferRequest;
-import com.juspay.dto.WithdrawRequest;
+import com.juspay.dto.*;
 import com.juspay.entity.Transaction;
+import com.juspay.service.RazorpayService;
 import com.juspay.service.UserService;
 import com.juspay.service.WalletService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,10 +31,12 @@ public class WalletController {
 
     private final UserService userService;
     private final WalletService walletService;
+    private final RazorpayService razorpayService;
 
-    public WalletController(UserService userService, WalletService walletService) {
+    public WalletController(UserService userService, WalletService walletService, RazorpayService razorpayService) {
         this.userService = userService;
         this.walletService = walletService;
+        this.razorpayService = razorpayService;
     }
 
     private Long getUserIdFromAuth(Authentication authentication) {
@@ -122,4 +122,67 @@ public class WalletController {
         Page<TransactionResponse> transactions = walletService.getTransactionsByDateRange(userId, startDate, endDate, pageable);
         return ResponseEntity.ok(transactions);
     }
+
+    @PostMapping("/payment/create-order")
+    @Operation(summary = "Create Razorpay payment order for wallet topup")
+    public ResponseEntity<RazorpayOrderResponse> createPaymentOrder(
+            Authentication authentication,
+            @Valid @RequestBody RazorpayOrderRequest request) {
+        Long userId = getUserIdFromAuth(authentication);
+        log.info("Creating Razorpay order for userId: {}, amount: {}", userId, request.getAmount());
+        
+        String orderId = razorpayService.createOrder(request.getAmount(), request.getDescription());
+        
+        // Get current user details
+        com.juspay.entity.User user = userService.getUserById(userId);
+        
+        RazorpayOrderResponse response = RazorpayOrderResponse.builder()
+                .orderId(orderId)
+            .key(razorpayService.getKeyId())
+                .amount(request.getAmount())
+                .currency("INR")
+                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .description(request.getDescription() != null ? request.getDescription() : "Wallet Top-up")
+                .build();
+        
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/payment/verify")
+    @Operation(summary = "Verify Razorpay payment signature")
+    public ResponseEntity<PaymentVerificationResponse> verifyPayment(
+            Authentication authentication,
+            @Valid @RequestBody RazorpayPaymentVerificationRequest request) {
+        Long userId = getUserIdFromAuth(authentication);
+        log.info("Verifying Razorpay payment for userId: {}, orderId: {}", userId, request.getOrderId());
+        
+        boolean isValid = razorpayService.verifyPayment(request.getPaymentId(), request.getOrderId(), request.getSignature());
+        
+        PaymentVerificationResponse response = PaymentVerificationResponse.builder()
+                .verified(isValid)
+                .message(isValid ? "Payment verified successfully. You can now complete the topup." 
+                                 : "Payment verification failed. Please try again.")
+                .paymentId(request.getPaymentId())
+                .orderId(request.getOrderId())
+                .build();
+        
+        if (!isValid) {
+            return ResponseEntity.status(400).body(response);
+        }
+        
+        log.info("Payment verified successfully for userId: {}", userId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/payment/order/{orderId}")
+    @Operation(summary = "Fetch Razorpay order details for proof/audit")
+    public ResponseEntity<RazorpayOrderDetailsResponse> getPaymentOrderDetails(
+            Authentication authentication,
+            @PathVariable String orderId) {
+        Long userId = getUserIdFromAuth(authentication);
+        log.info("Fetching Razorpay order details for userId: {}, orderId: {}", userId, orderId);
+        return ResponseEntity.ok(razorpayService.getOrderDetails(orderId));
+    }
 }
+

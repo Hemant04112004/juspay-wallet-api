@@ -68,8 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const logoutBtn = document.getElementById('logoutBtn');
     const sendEmailOtpBtn = document.getElementById('sendEmailOtpBtn');
     const verifyEmailOtpBtn = document.getElementById('verifyEmailOtpBtn');
-    const sendMobileOtpBtn = document.getElementById('sendMobileOtpBtn');
-    const verifyMobileOtpBtn = document.getElementById('verifyMobileOtpBtn');
 
     if (formLogin) formLogin.addEventListener('submit', handleLogin);
     if (formRegister) formRegister.addEventListener('submit', handleRegister);
@@ -79,8 +77,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (logoutBtn) logoutBtn.addEventListener('click', logout);
     if (sendEmailOtpBtn) sendEmailOtpBtn.addEventListener('click', () => sendOtp('EMAIL'));
     if (verifyEmailOtpBtn) verifyEmailOtpBtn.addEventListener('click', () => verifyOtp('EMAIL'));
-    if (sendMobileOtpBtn) sendMobileOtpBtn.addEventListener('click', () => sendOtp('MOBILE'));
-    if (verifyMobileOtpBtn) verifyMobileOtpBtn.addEventListener('click', () => verifyOtp('MOBILE'));
 });
 
 // Toggle between login and register forms
@@ -107,19 +103,14 @@ function showDashboard() {
 
 function setVerificationStatus(user) {
     const emailStatus = document.getElementById('emailStatus');
-    const mobileStatus = document.getElementById('mobileStatus');
 
     const emailOk = Boolean(user && user.emailVerified);
-    const mobileOk = Boolean(user && user.phoneVerified);
 
     emailStatus.textContent = emailOk ? 'Verified' : 'Pending';
     emailStatus.className = emailOk ? 'status-ok' : 'status-pending';
 
-    mobileStatus.textContent = mobileOk ? 'Verified' : 'Pending';
-    mobileStatus.className = mobileOk ? 'status-ok' : 'status-pending';
-
     const panel = document.getElementById('verificationPanel');
-    panel.style.display = emailOk && mobileOk ? 'none' : 'block';
+    panel.style.display = emailOk ? 'none' : 'block';
 }
 
 function updateUserDisplay(user) {
@@ -158,21 +149,27 @@ function getIdentifierForChannel(channel) {
     if (!currentUser) {
         throw new Error('Login required');
     }
-    if (channel === 'EMAIL') {
-        return currentUser.email;
+    if (channel !== 'EMAIL') {
+        throw new Error('Only EMAIL OTP is enabled');
     }
-    if (!currentUser.phoneNumber) {
-        throw new Error('No phone number found in your profile');
-    }
-    return currentUser.phoneNumber;
+    return currentUser.email;
 }
 
 async function sendOtp(channel) {
     try {
+        if (!authToken) {
+            throw new Error('Please login first');
+        }
+        if (channel !== 'EMAIL') {
+            throw new Error('Only EMAIL OTP is enabled');
+        }
         const identifier = getIdentifierForChannel(channel);
         const response = await fetch(`${API_BASE_URL}/auth/otp/send`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
             body: JSON.stringify({ identifier, channel })
         });
 
@@ -181,7 +178,7 @@ async function sendOtp(channel) {
         }
 
         const payload = await response.json();
-        showMessage('verificationSuccess', `${payload.message}. Demo OTP: ${payload.demoOtp}`);
+        showMessage('verificationSuccess', payload.message);
         showMessage('verificationError', '', true);
     } catch (err) {
         showMessage('verificationError', 'Error: ' + err.message, true);
@@ -190,8 +187,14 @@ async function sendOtp(channel) {
 
 async function verifyOtp(channel) {
     try {
+        if (!authToken) {
+            throw new Error('Please login first');
+        }
+        if (channel !== 'EMAIL') {
+            throw new Error('Only EMAIL OTP is enabled');
+        }
         const identifier = getIdentifierForChannel(channel);
-        const inputId = channel === 'EMAIL' ? 'emailOtpInput' : 'mobileOtpInput';
+        const inputId = 'emailOtpInput';
         const otp = document.getElementById(inputId).value.trim();
 
         if (!/^\d{6}$/.test(otp)) {
@@ -200,7 +203,10 @@ async function verifyOtp(channel) {
 
         const response = await fetch(`${API_BASE_URL}/auth/otp/verify`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${authToken}`
+            },
             body: JSON.stringify({ identifier, channel, otp })
         });
 
@@ -339,20 +345,45 @@ async function loadTransactions() {
             return;
         }
 
-        transactionsList.innerHTML = data.content.map(tx => `
-            <div class="transaction-item">
-                <div class="transaction-info">
-                    <div class="transaction-type">
-                        <i class="fas fa-${getTransactionIcon(tx.type)}"></i>
-                        ${formatTransactionType(tx.type)}
+        transactionsList.innerHTML = data.content.map((tx, index) => {
+            const orderId = extractRazorpayOrderId(tx);
+            const detailId = `tx-details-${index}`;
+            const proofId = `tx-proof-${index}`;
+            return `
+                <div class="transaction-item" data-index="${index}">
+                    <div class="transaction-summary" onclick="toggleTransactionDetails(${index})">
+                        <div class="transaction-info">
+                            <div class="transaction-type">
+                                <i class="fas fa-${getTransactionIcon(tx.type)}"></i>
+                                ${formatTransactionType(tx.type)}
+                                <i class="fas fa-chevron-down transaction-expand-icon"></i>
+                            </div>
+                            <div class="transaction-date">${new Date(tx.createdAt).toLocaleString()}</div>
+                        </div>
+                        <div class="transaction-amount ${getAmountClass(tx.type)}">
+                            ${getAmountSign(tx.type)}₹${(parseAmount(tx.amount) || 0).toFixed(2)}
+                        </div>
                     </div>
-                    <div class="transaction-date">${new Date(tx.createdAt).toLocaleString()}</div>
+                    <div id="${detailId}" class="transaction-details">
+                        <div class="transaction-details-grid">
+                            <div><span class="tx-label">Txn ID:</span>${tx.transactionId || '-'}</div>
+                            <div><span class="tx-label">Type:</span>${tx.type || '-'}</div>
+                            <div><span class="tx-label">Status:</span>${tx.status || '-'}</div>
+                            <div><span class="tx-label">Balance After:</span>₹${(parseAmount(tx.balanceAfter) || 0).toFixed(2)}</div>
+                        </div>
+                        <div><span class="tx-label">Description:</span>${tx.description || '-'}</div>
+                        <div id="${proofId}" class="razorpay-proof">
+                            <h6>Razorpay Proof</h6>
+                            ${orderId
+                                ? `<div class="proof-muted">Loading order ${orderId}...</div>`
+                                : '<div class="proof-muted">No linked Razorpay order found for this transaction.</div>'}
+                        </div>
+                    </div>
                 </div>
-                <div class="transaction-amount ${getAmountClass(tx.type)}">
-                    ${getAmountSign(tx.type)}₹${(parseAmount(tx.amount) || 0).toFixed(2)}
-                </div>
-            </div>
-        `).join('');
+            `;
+        }).join('');
+
+        window.latestTransactions = data.content;
     } catch (err) {
         console.error('Transaction load error:', err);
     }
@@ -364,6 +395,7 @@ async function handleTopup(e) {
     const amount = document.getElementById('topupAmount').value;
     const verified = document.getElementById('topupVerify').checked;
     const idempotencyKey = document.getElementById('topupKey').value || null;
+    const demoSkipPayment = document.getElementById('topupDemoSkipPayment').checked;
 
     if (!isValidAmount(amount)) {
         showMessage('topupError', 'Enter a valid amount greater than 0 with up to 2 decimals.', true);
@@ -376,31 +408,125 @@ async function handleTopup(e) {
 
     try {
         ensureAuthenticated();
-        const response = await fetch(`${API_BASE_URL}/wallet/topup`, {
+        const createOrderResponse = await fetch(`${API_BASE_URL}/wallet/payment/create-order`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${authToken}`,
-                ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
+                'Authorization': `Bearer ${authToken}`
             },
-            body: JSON.stringify({ amount: parseFloat(amount), idempotencyKey })
+            body: JSON.stringify({ amount: parseFloat(amount), description: 'Wallet Top-up', idempotencyKey })
         });
 
-        if (!response.ok) {
-            await handleApiError(response, 'Topup failed');
+        if (!createOrderResponse.ok) {
+            await handleApiError(createOrderResponse, 'Failed to create Razorpay order');
         }
 
-        showMessage('topupSuccess', `Successfully added ₹${amount}`);
-        document.getElementById('formTopup').reset();
-        setTimeout(() => {
-            bootstrap.Modal.getInstance(document.getElementById('topupModal')).hide();
-        }, 2000);
-        
-        loadBalance();
-        loadTransactions();
+        const orderData = await createOrderResponse.json();
+        if (demoSkipPayment) {
+            await creditWalletAfterVerifiedPayment(parseAmount(amount), idempotencyKey, orderData.orderId);
+            showMessage('topupSuccess', `Demo mode: Razorpay order created (${orderData.orderId}) and ₹${parseAmount(amount).toFixed(2)} added to wallet without popup.`);
+            document.getElementById('formTopup').reset();
+            setTimeout(() => {
+                bootstrap.Modal.getInstance(document.getElementById('topupModal')).hide();
+            }, 1500);
+            loadBalance();
+            loadTransactions();
+            return;
+        }
+
+        await openRazorpayCheckout(orderData, parseAmount(amount), idempotencyKey);
     } catch (err) {
         showMessage('topupError', 'Error: ' + err.message, true);
     }
+}
+
+async function creditWalletAfterVerifiedPayment(amountInRupees, idempotencyKey, razorpayOrderId) {
+    const topupResponse = await fetch(`${API_BASE_URL}/wallet/topup`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`,
+            ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey })
+        },
+        body: JSON.stringify({
+            amount: amountInRupees,
+            idempotencyKey,
+            razorpayOrderId
+        })
+    });
+
+    if (!topupResponse.ok) {
+        await handleApiError(topupResponse, 'Wallet credit failed after payment verification');
+    }
+}
+
+async function openRazorpayCheckout(orderData, amountInRupees, idempotencyKey) {
+    if (!window.Razorpay) {
+        throw new Error('Razorpay checkout script is not loaded');
+    }
+
+    const amountInPaise = Math.round(amountInRupees * 100);
+    const options = {
+        key: orderData.key,
+        amount: amountInPaise,
+        currency: orderData.currency || 'INR',
+        name: 'Juspay Wallet',
+        description: orderData.description || 'Wallet Top-up',
+        order_id: orderData.orderId,
+        prefill: {
+            name: currentUser?.fullName || '',
+            email: orderData.email || currentUser?.email || '',
+            contact: orderData.phoneNumber || currentUser?.phoneNumber || ''
+        },
+        theme: {
+            color: '#6C3CE3'
+        },
+        handler: async function (response) {
+            try {
+                const verificationResponse = await fetch(`${API_BASE_URL}/wallet/payment/verify`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${authToken}`
+                    },
+                    body: JSON.stringify({
+                        paymentId: response.razorpay_payment_id,
+                        orderId: response.razorpay_order_id,
+                        signature: response.razorpay_signature
+                    })
+                });
+
+                if (!verificationResponse.ok) {
+                    await handleApiError(verificationResponse, 'Payment verification failed');
+                }
+
+                await creditWalletAfterVerifiedPayment(amountInRupees, idempotencyKey, response.razorpay_order_id);
+
+                showMessage('topupSuccess', `Payment verified and ₹${amountInRupees.toFixed(2)} added to wallet.`);
+                document.getElementById('formTopup').reset();
+                setTimeout(() => {
+                    bootstrap.Modal.getInstance(document.getElementById('topupModal')).hide();
+                }, 1500);
+
+                loadBalance();
+                loadTransactions();
+            } catch (err) {
+                showMessage('topupError', 'Error: ' + err.message, true);
+            }
+        },
+        modal: {
+            ondismiss: function () {
+                showMessage('topupError', 'Payment window closed before completion.', true);
+            }
+        }
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.on('payment.failed', function (response) {
+        const reason = response?.error?.description || 'Payment failed';
+        showMessage('topupError', `Razorpay error: ${reason}`, true);
+    });
+    rzp.open();
 }
 
 // Handle Withdraw
@@ -552,4 +678,52 @@ function getAmountClass(type) {
 
 function getAmountSign(type) {
     return (type === 'TOPUP' || type === 'RECEIVED') ? '+' : '-';
+}
+
+function extractRazorpayOrderId(tx) {
+    if (!tx || !tx.description) return null;
+    const match = tx.description.match(/order_[A-Za-z0-9]+/);
+    return match ? match[0] : null;
+}
+
+async function toggleTransactionDetails(index) {
+    const tx = (window.latestTransactions || [])[index];
+    const item = document.querySelector(`.transaction-item[data-index="${index}"]`);
+    if (!item || !tx) return;
+
+    const expanding = !item.classList.contains('expanded');
+    item.classList.toggle('expanded');
+    if (!expanding) return;
+
+    const orderId = extractRazorpayOrderId(tx);
+    if (!orderId) return;
+
+    const proofEl = document.getElementById(`tx-proof-${index}`);
+    proofEl.innerHTML = `<h6>Razorpay Proof</h6><div class="proof-muted">Loading order ${orderId}...</div>`;
+
+    try {
+        ensureAuthenticated();
+        const response = await fetch(`${API_BASE_URL}/wallet/payment/order/${orderId}`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+
+        if (!response.ok) {
+            await handleApiError(response, 'Failed to fetch Razorpay order details');
+        }
+
+        const details = await response.json();
+        proofEl.innerHTML = `
+            <h6>Razorpay Proof</h6>
+            <div class="transaction-details-grid">
+                <div><span class="tx-label">Order ID:</span>${details.orderId || '-'}</div>
+                <div><span class="tx-label">Amount (paise):</span>${details.amount ?? '-'}</div>
+                <div><span class="tx-label">Currency:</span>${details.currency || '-'}</div>
+                <div><span class="tx-label">Status:</span>${details.status || '-'}</div>
+                <div><span class="tx-label">Receipt:</span>${details.receipt || '-'}</div>
+                <div><span class="tx-label">Created:</span>${details.createdAt || '-'}</div>
+            </div>
+        `;
+    } catch (err) {
+        proofEl.innerHTML = `<h6>Razorpay Proof</h6><div class="proof-muted">Could not fetch Razorpay order details: ${err.message}</div>`;
+    }
 }

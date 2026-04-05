@@ -25,6 +25,23 @@ spring:
   mvc:
     throw-exception-if-no-handler-found: true
     dispatch-options-request: true
+  
+  # Gmail SMTP Configuration for Email OTP
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: albertbabage@gmail.com  # EXAMPLE: john@gmail.com
+    password: sqtlrtbsqldhdnrr  # 16-character App Password (no spaces)
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 server:
   servlet:
@@ -36,6 +53,11 @@ app:
     secret: your-super-secret-key-change-in-production-at-least-32-characters-long
     expiration: 86400000  # 24 hours
     refresh-expiration: 604800000  # 7 days
+
+# Razorpay Payment Gateway Configuration
+razorpay:
+  key-id: rzp_test_SZkZoGJ0smnkk0  # Replace with your Razorpay test key
+  key-secret: F0ifggScWsL1p91Z5TEboTi7        # Replace with your Razorpay test secret
 
 logging:
   level:

@@ -10,7 +10,21 @@ public class StaticResourceConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/**")
+        // Keep static handlers explicit and PathPattern-compatible on Spring Boot 3
+        registry.addResourceHandler(
+                "/",
+                "/index.html",
+                "/*.html",
+                "/*.css",
+                "/*.js",
+                "/*.png",
+                "/*.jpg",
+                "/*.jpeg",
+                "/*.gif",
+                "/*.svg",
+                "/*.woff",
+                "/*.woff2",
+                "/assets/**")
                 .addResourceLocations("classpath:/static/")
                 .setCacheControl(CacheControl.noStore());
     }

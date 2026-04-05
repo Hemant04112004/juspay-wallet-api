@@ -13,8 +13,7 @@ import lombok.NoArgsConstructor;
 public class VerifyOtpRequest {
 
     public enum Channel {
-        EMAIL,
-        MOBILE
+        EMAIL
     }
 
     @NotBlank(message = "Identifier is required")
