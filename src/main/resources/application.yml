@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: wallet-api
+  profiles:
+    active: dev
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wallet_db
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 20
+    show-sql: false
+  mvc:
+    throw-exception-if-no-handler-found: true
+    dispatch-options-request: true
+
+server:
+  servlet:
+    context-path: /api
+  port: 8080
+
+app:
+  jwt:
+    secret: your-super-secret-key-change-in-production-at-least-32-characters-long
+    expiration: 86400000  # 24 hours
+    refresh-expiration: 604800000  # 7 days
+
+logging:
+  level:
+    root: INFO
+    com.juspay: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+  api-docs:
+    path: /v3/api-docs

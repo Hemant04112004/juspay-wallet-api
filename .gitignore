@@ -1,0 +1,87 @@
+# Maven
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.DS_Store
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+/bin/
+
+# VS Code
+.vscode/
+*.swp
+*.swo
+*~
+
+# Gradle
+.gradle
+build/
+gradle.properties
+
+# STS
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# IntelliJ
+*.iml
+*.iws
+*.ipr
+out/
+
+# netbeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# Spring Boot
+application-prod.yml
+application-local.yml
+
+# Logs
+*.log
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Docker
+.dockerignore
+
+# System
+.DS_Store
+Thumbs.db
+
+# Node (for frontend if needed)
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# Database
+*.db
+*.sqlite
+
+# Temporary files
+*.tmp
+temp/
